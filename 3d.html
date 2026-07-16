@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>3D – мебельная стенка студии (v28)</title>
+<title>3D – мебельная стенка студии (v29)</title>
 <style>
   :root{--paper:#f4f2ee;--ink:#242523;--muted:#777a76;--line:#c7c4bd;--active:#4b4d48;--accent:#7186a8;}
   *{box-sizing:border-box}
@@ -47,9 +47,9 @@
 </head>
 <body>
 <nav class="site-nav" aria-label="Разделы проекта">
-  <a href="./index.html">Проект</a><a href="./3d.html?v=28" aria-current="page">3D</a><a href="./moodboard.html">Референсы</a><a href="./decisions.html">Решения</a>
+  <a href="./index.html">Проект</a><a href="./3d.html?v=29" aria-current="page">3D</a><a href="./moodboard.html">Референсы</a><a href="./decisions.html">Решения</a>
 </nav>
-<div id="info" class="panel"><b>Мебельная стенка – v28</b><br>
+<div id="info" class="panel"><b>Мебельная стенка – v29</b><br>
 <span class="hint">Вращение – мышь/палец · зум – колесо/щипок · сдвиг – правая кнопка<br>
 <b>Двойной клик по точке – новый центр вращения.</b><br></span>
 Клик по фасаду открывает дверь или лоток.
@@ -280,9 +280,9 @@ box(0.224,0.08,0.02, M.white, xShf-0.35, BED_OUTLET_Y, 0.045);
   const upperYs=evenShelfCenters(tableShelfY+t/2,H-t,5,t);
   const ys=[...lowerYs,tableShelfY,...upperYs];
   ys.forEach(y=>box(w-2*t-e,t,d-e, M.wood, x0+w/2, y, d/2));
-  const dividerX=x0+w*2/3;
   const lv=[...upperYs, H-t/2];
   for(let i=0;i<lv.length-1;i++){
+    const dividerX=i%2===0?x0+w*2/3:x0+w/3;
     const yB=lv[i]+t/2, yT=lv[i+1]-t/2;
     box(t, yT-yB-e, d-e, M.wood, dividerX, (yB+yT)/2, d/2);
   }

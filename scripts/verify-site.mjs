@@ -18,7 +18,7 @@ const checks = [
   ['боковая подсветка ниш', /id="lightShelf"/],
   ['локальный Three.js', /src="\.\/vendor\/three\.min\.js"/],
   ['мобильные касания', /activeTouchPointers/],
-  ['перегородки большого стеллажа делят ячейки в пропорции 2/3 и 1/3', /const dividerX=x0\+w\*2\/3/],
+  ['перегородки большого стеллажа чередуются лесенкой 2/3 и 1/3', /const dividerX=i%2===0\?x0\+w\*2\/3:x0\+w\/3/],
   ['верхние ячейки большого стеллажа равны', /const upperYs=evenShelfCenters\(tableShelfY\+t\/2,H-t,5,t\)/],
   ['столешница большого стеллажа на высоте 750 мм', /const tableShelfY=0\.75-t\/2/],
   ['равный шаг полок стеллажа банкетки', /const ys=evenShelfCenters\(0\.44,CH-t,5,t\)/],
