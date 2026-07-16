@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>3D – мебельная стенка студии (v24, восстановлено)</title>
+<style>
+  :root{--paper:#f4f2ee;--ink:#242523;--muted:#777a76;--line:#c7c4bd;--active:#4b4d48;--accent:#7186a8;}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;background:#e8e4de;}
+  canvas{touch-action:none;}
+  .site-nav{position:fixed;z-index:20;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;background:rgba(244,242,238,.94);border:1px solid rgba(66,65,61,.13);border-radius:999px;box-shadow:0 3px 14px rgba(0,0,0,.09);backdrop-filter:blur(8px)}
+  .site-nav a{color:var(--ink);text-decoration:none;font-size:12px;line-height:28px;padding:0 11px;border-radius:999px;white-space:nowrap}
+  .site-nav a[aria-current="page"]{background:var(--active);color:#fff}
+  .site-nav a:focus-visible,button:focus-visible{outline:3px solid rgba(113,134,168,.5);outline-offset:2px}
+  .panel{position:fixed;background:rgba(255,255,255,.93);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.14);font-size:13px;line-height:1.45;}
+  #info{top:54px;left:12px;padding:9px 13px;max-width:340px;}
+  #info b{font-size:14px;}
+  #info .hint{color:#8a857e;font-size:11.5px;}
+  #ctrl{top:54px;right:12px;padding:10px 14px;width:252px;max-height:calc(100vh - 66px);overflow:auto;z-index:15;overscroll-behavior:contain;}
+  #ctrl b{display:block;margin-bottom:1px;font-size:12px;}
+  #ctrl .grp{margin-bottom:8px;}
+  button{font-family:inherit;font-size:12px;min-height:34px;padding:5px 9px;margin-top:4px;border:1px solid #b8b4ae;border-radius:8px;background:#fff;cursor:pointer;display:block;width:100%;text-align:left;}
+  button.on{background:#4a4a46;color:#fff;border-color:#4a4a46;}
+  button:disabled{opacity:.45;cursor:default;}
+  #dimLayer{position:fixed;inset:0;pointer-events:none;z-index:5;}
+  .dim{position:absolute;transform:translate(-50%,-50%);font-size:11px;line-height:1.2;
+    padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.92);color:#7a3b1e;
+    border:1px solid rgba(122,59,30,.3);white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  @media (max-width:760px){.dim{font-size:9.5px;padding:0 4px;}}
+  .row{display:flex;gap:4px;}
+  .row button{flex:1;padding:5px 4px;text-align:center;}
+  #ctrlToggle{display:none}
+  @media (max-width:760px){
+    .site-nav{top:8px;max-width:calc(100vw - 16px);overflow-x:auto;justify-content:flex-start}
+    .site-nav a{font-size:11px;padding:0 9px}
+    #info{top:52px;max-width:calc(100vw - 24px);font-size:11px;padding:7px 11px;}
+    #info .hint{display:none;}
+    #ctrl{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;width:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;max-height:54vh;}
+    #ctrlToggle{display:block;grid-column:1/-1;position:sticky;top:0;z-index:2;text-align:center;background:var(--active);color:#fff;border-color:var(--active);min-height:44px}
+    #ctrl .grp{margin:0;min-width:0;}
+    #ctrl.collapsed{display:block;max-height:none;padding:6px}
+    #ctrl.collapsed .grp{display:none}
+    button{font-size:12px;min-height:44px;padding:7px 8px;}
+  }
+</style>
+</head>
+<body>
+<nav class="site-nav" aria-label="Разделы проекта">
+  <a href="./index.html">Проект</a><a href="./3d.html" aria-current="page">3D</a><a href="./moodboard.html">Референсы</a><a href="./decisions.html">Решения</a>
+</nav>
+<div id="info" class="panel"><b>Мебельная стенка – v24</b> <span style="color:#7186a8">восстановленная версия</span><br>
+<span class="hint">Вращение – мышь/палец · зум – колесо/щипок · сдвиг – правая кнопка<br>
+<b>Двойной клик по точке – новый центр вращения.</b><br></span>
+Клик по фасаду открывает дверь или лоток.
+</div>
+<div id="ctrl" class="panel">
+  <button id="ctrlToggle" type="button" aria-expanded="false">Параметры</button>
+  <div class="grp"><b>Камера</b>
+    <div class="row">
+      <button id="cOver" class="on">общий</button>
+      <button id="cBench">банкетка</button>
+    </div>
+    <div class="row">
+      <button id="cDesk">стол</button>
+      <button id="cWrd">шкаф</button>
+    </div>
+  </div>
+  <div class="grp"><b>Глубина: банкетка + стеллаж</b>
+    <div class="row">
+      <button id="depth450">450</button>
+      <button id="depth600" class="on">600</button>
+    </div>
+  </div>
+  <div class="grp"><b>Размеры</b>
+    <button id="dims">показать размеры</button>
+  </div>
+  <div class="grp"><b>Ширина колонны</b>
+    <div class="row">
+      <button id="cw300" class="on">300</button>
+      <button id="cw400">400</button>
+    </div>
+  </div>
+  <div class="grp"><b>Открытые полки</b>
+    <button id="bBench" class="on">к банкетке</button>
+    <button id="bRoom">в комнату</button>
+  </div>
+  <div class="grp"><b>Монохром (в цвет кровати)</b>
+    <button id="monoSeat" class="on">только сидушка</button>
+    <button id="monoWall">сидушка + стена ниши</button>
+    <button id="monoBench">сидушка + банкетка</button>
+    <button id="monoBenchWall">банкетка + сидушка + стена</button>
+    <button id="monoAll">целиком (+ антресоль + стена)</button>
+  </div>
+  <div class="grp"><b>Ручки шкафа</b>
+    <button id="hLower" class="on">торцевые – нижние фасады</button>
+    <button id="hLine">торцевые – единая линия</button>
+  </div>
+  <div class="grp"><b>Банкетка: низ</b>
+    <button id="zGap" class="on">парящая (зазор снизу)</button>
+    <button id="zFloor">короб до пола</button>
+  </div>
+  <div class="grp"><b>Дополнительная подсветка</b>
+    <button id="lightBench" class="on">над банкеткой</button>
+    <button id="lightShelf">сбоку в нишах стеллажа</button>
+    <button id="lightNone">без верхней</button>
+    <small>Под парящей банкеткой – включена всегда.</small>
+  </div>
+  <div class="grp"><b>Двери</b>
+    <button id="dAll">открыть / закрыть все</button>
+  </div>
+</div>
+<script src="./vendor/three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xe8e4de);
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;   // естественные цвета без выбеливания
+renderer.toneMappingExposure = 1.12;
+renderer.outputEncoding = THREE.sRGBEncoding;
+document.body.appendChild(renderer.domElement);
+
+// ===== процедурные текстуры (автономно, без внешних файлов) =====
+function canvasTex(draw, w, h, rx, ry){
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  draw(c.getContext('2d'), w, h);
+  const tx=new THREE.CanvasTexture(c);
+  tx.wrapS=tx.wrapT=THREE.RepeatWrapping; tx.repeat.set(rx,ry);
+  tx.encoding=THREE.sRGBEncoding;
+  return tx;
+}
+const woodTex = canvasTex((ctx,w,h)=>{      // светлый дуб: вертикальные волокна
+  ctx.fillStyle='#cfae80'; ctx.fillRect(0,0,w,h);
+  for(let i=0;i<70;i++){
+    const g=160+Math.random()*40|0;
+    ctx.strokeStyle=`rgba(${g},${g*0.72|0},${g*0.45|0},${0.12+Math.random()*0.22})`;
+    ctx.lineWidth=0.8+Math.random()*2.2;
+    const x=Math.random()*w;
+    ctx.beginPath(); ctx.moveTo(x,0);
+    ctx.bezierCurveTo(x+Math.random()*12-6,h/3, x+Math.random()*12-6,2*h/3, x+Math.random()*8-4,h);
+    ctx.stroke();
+  }
+}, 256,256, 1,1);
+const floorTex = canvasTex((ctx,w,h)=>{     // доска: планки + волокно
+  ctx.fillStyle='#c9ac82'; ctx.fillRect(0,0,w,h);
+  for(let p=0;p<4;p++){
+    const y0=p*h/4, sh=(Math.random()*14-7)|0;
+    ctx.fillStyle=`rgb(${195+sh},${166+sh},${124+sh})`; ctx.fillRect(0,y0,w,h/4);
+    for(let i=0;i<20;i++){
+      ctx.strokeStyle=`rgba(150,115,75,${0.08+Math.random()*0.14})`;
+      ctx.lineWidth=0.6+Math.random()*1.4;
+      const y=y0+Math.random()*h/4;
+      ctx.beginPath(); ctx.moveTo(0,y);
+      ctx.bezierCurveTo(w/3,y+Math.random()*4-2, 2*w/3,y+Math.random()*4-2, w,y+Math.random()*3-1.5);
+      ctx.stroke();
+    }
+    ctx.strokeStyle='rgba(120,90,60,0.5)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(0,y0); ctx.lineTo(w,y0); ctx.stroke();
+    // торцевые стыки планок вразбежку
+    const xj=Math.random()*w;
+    ctx.beginPath(); ctx.moveTo(xj,y0); ctx.lineTo(xj,y0+h/4); ctx.stroke();
+  }
+}, 512,512, 3,3);
+function fabricTex(base){
+  return canvasTex((ctx,w,h)=>{
+    ctx.fillStyle=base; ctx.fillRect(0,0,w,h);
+    const img=ctx.getImageData(0,0,w,h), d=img.data;
+    for(let i=0;i<d.length;i+=4){
+      const n=(Math.random()*22-11)|0;
+      d[i]+=n; d[i+1]+=n; d[i+2]+=n;
+    }
+    ctx.putImageData(img,0,0);
+  }, 128,128, 3,3);
+}
+
+const M = {
+  // фасады — крашеная ЛДСП с лёгким сатиновым отблеском
+  facade:  new THREE.MeshPhysicalMaterial({color:0xc4c6c4, roughness:.42, clearcoat:.18, clearcoatRoughness:.5}),
+  facadeD: new THREE.MeshPhysicalMaterial({color:0xb8bab8, roughness:.42, clearcoat:.18, clearcoatRoughness:.5}),
+  carcass: new THREE.MeshStandardMaterial({color:0xa8aaa8, roughness:.7}),
+  inner:   new THREE.MeshStandardMaterial({color:0xd9d9d6, roughness:.8}),
+  wood:    new THREE.MeshStandardMaterial({map:woodTex, roughness:.55}),
+  door:    new THREE.MeshPhysicalMaterial({color:0xf0eeea, roughness:.4, clearcoat:.15, clearcoatRoughness:.5}),
+  wall:    new THREE.MeshStandardMaterial({color:0xd6d2ca, roughness:.95}),
+  floor:   new THREE.MeshStandardMaterial({map:floorTex, roughness:.5, metalness:.05}),
+  cushion: new THREE.MeshStandardMaterial({map:fabricTex('#7186a8'), roughness:.95}),
+  dark:    new THREE.MeshStandardMaterial({color:0x555550, roughness:.45, metalness:.3}),
+  white:   new THREE.MeshStandardMaterial({color:0xffffff, roughness:.4}),
+  black:   new THREE.MeshStandardMaterial({color:0x2a2a2a, roughness:.35}),
+  bed:     new THREE.MeshStandardMaterial({map:fabricTex('#efe9df'), roughness:.95}),
+  bedBase: new THREE.MeshStandardMaterial({map:fabricTex('#5a6a8a'), roughness:.95}),
+  desk:    new THREE.MeshStandardMaterial({map:woodTex, roughness:.5}),
+  rod:     new THREE.MeshStandardMaterial({color:0x777772, roughness:.3, metalness:.7}),
+  led:     new THREE.MeshStandardMaterial({color:0xfff2d9, emissive:0xffd9a0, emissiveIntensity:1.2}),
+  bluePanel:new THREE.MeshStandardMaterial({color:0x7186a8, roughness:.62}),
+};
+
+function box(w,h,d,mat,x,y,z, parent){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.position.set(x,y,z); m.castShadow = m.receiveShadow = true;
+  (parent||scene).add(m); return m;
+}
+
+// ===== размеры из обмеров =====
+const H = 2.80, WALL = 7.224, RETW = 1.788, gap = 0.012, t = 0.018, DEP = 0.60;
+const COL_H = 2.10, Y_ANT = 2.10;
+const WRD_W = 3.60, SHF_W = 0.60;
+let COLW = 0.30;                     // ширина колонны: 0.40 / 0.30 (банкетка 824 / 924)
+let colDepth = 0.60, benD = 0.60, beltDep = 0.60;  // банкетка и стеллаж всегда в одной плоскости
+const xBen = WALL - 1.224;           // граница шкаф/банкетка фиксирована (400+824 = 300+924)
+let xCol = WALL - COLW;
+const xWrd = xBen - WRD_W, xShf = xWrd - SHF_W;
+
+// ===== интерактив =====
+const clickables = [];
+const openables  = [];
+function regOpen(g, type, opts){
+  const o = Object.assign({g, type, open:false, target:0}, opts);
+  if(type==='slide') o.base = g.position.z;
+  g.userData.o = o;
+  g.traverse(c=>{ if(c.isMesh){ c.userData.owner=g; clickables.push(c);} });
+  openables.push(o);
+  return o;
+}
+function makeDoor(w,h,mat, hingeX,hingeY,hingeZ, offX,offZ, rotDir, extras, parent){
+  const g = new THREE.Group(); g.position.set(hingeX,hingeY,hingeZ); (parent||scene).add(g);
+  box(w,h,0.02, mat, offX, 0, offZ, g);
+  if(extras) extras(g);
+  regOpen(g,'door',{dir:rotDir});
+  return g;
+}
+
+// ===== комната =====
+box(WALL,H,0.06, M.wall, WALL/2, H/2, -0.03);
+// стена входа: с настоящим ПРОЁМОМ z 0.73–1.68, высота 2.13 + продолжение в прихожую
+box(0.06,H,0.73, M.wall, WALL+0.03, H/2, 0.365);
+box(0.06,H,RETW-1.68, M.wall, WALL+0.03, H/2, 1.68+(RETW-1.68)/2);
+box(0.06,H-2.09,0.95, M.wall, WALL+0.03, 2.09+(H-2.09)/2, 1.205);
+box(0.06,H,1.9, M.wall, WALL+0.03, H/2, RETW+0.95);
+(function(){ // стена с окном у кровати (подоконник 0.732, окно 1.876×1.816)
+  const wz0=0.35, ww=1.816, sill=0.732, wh=1.876, L=3.769;
+  box(0.06,H,wz0, M.wall, -0.03, H/2, wz0/2);
+  box(0.06,H,L-wz0-ww, M.wall, -0.03, H/2, wz0+ww+(L-wz0-ww)/2);
+  box(0.06,sill,ww, M.wall, -0.03, sill/2, wz0+ww/2);
+  box(0.06,H-sill-wh,ww, M.wall, -0.03, sill+wh+(H-sill-wh)/2, wz0+ww/2);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww-0.05,wh-0.05),
+    new THREE.MeshStandardMaterial({color:0xcfe4f0, emissive:0xbcd8ea, emissiveIntensity:.55, side:THREE.DoubleSide}));
+  glass.rotation.y = Math.PI/2; glass.position.set(-0.01, sill+wh/2, wz0+ww/2); scene.add(glass);
+  box(0.1,0.5,ww-0.2, M.white, 0.06, 0.35, wz0+ww/2);
+})();
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(WALL+1.0,5.4), M.floor);
+fl.rotation.x = -Math.PI/2; fl.position.set(WALL/2-0.2, 0, 1.9); fl.receiveShadow = true;
+scene.add(fl);
+// розетки на главной стене (за стеллажом — вырез!; над столом)
+box(0.152,0.08,0.02, M.white, xShf+0.08, 0.253, 0.045);
+box(0.224,0.08,0.02, M.white, xShf-0.35, 1.005, 0.045);
+
+// ===== стеллаж 600 у кровати =====
+(function(){
+  const x0=xShf, w=SHF_W, d=DEP, e=0.004;
+  box(t,H,d, M.wood, x0+t/2, H/2, d/2);
+  box(t,H,d, M.wood, x0+w-t/2, H/2, d/2);
+  box(w-2*t,t,d, M.wood, x0+w/2, H-t/2, d/2);
+  box(w-2*t,t,d, M.wood, x0+w/2, t/2+0.02, d/2);
+  // полка №2 ровно на 0.75 — заподлицо со столешницей (стол h=750)
+  const ys=[0.375, 0.75, 1.125, 1.5, 1.875, 2.25, 2.625];
+  ys.forEach(y=>box(w-2*t-e,t,d-e, M.wood, x0+w/2, y, d/2));
+  const off=(w-2*t)/3;
+  let side=1;
+  const lv=[...ys.slice(2), H-t/2];
+  for(let i=0;i<lv.length-1;i++){
+    const yB=lv[i]+t/2, yT=lv[i+1]-t/2;
+    box(t, yT-yB-e, d-e, M.wood, side>0? x0+w-t-off : x0+t+off, (yB+yT)/2, d/2);
+    side=-side;
+  }
+})();
+
+// ===== шкаф 3600 =====
+const shortEdgeHandles = [], lineEdgeHandles = [];
+const traysList = [], sec1Doors = [];   // ящики левой секции + её двери (для автозакрытия)
+(function(){
+  const x0=xWrd, n=6, dw=WRD_W/n, secW=1.2;
+  box(WRD_W,H,0.02, M.carcass, x0+WRD_W/2, H/2, 0.03);
+  box(WRD_W,0.1,DEP, M.carcass, x0+WRD_W/2, 0.05, DEP/2);
+  box(WRD_W,t,DEP, M.inner, x0+WRD_W/2, Y_ANT-t/2, DEP/2);
+  box(WRD_W,t,DEP, M.inner, x0+WRD_W/2, H-t/2, DEP/2);
+  [0,1,2,3].forEach(s=> box(t,H-0.1,DEP, M.inner, x0 + (s===0? t/2 : s===3? WRD_W-t/2 : s*secW), (H-0.1)/2+0.1, DEP/2));
+
+  // --- секция 1: дно(№1) + полка №2, лотки №3-№4 (закрытые, 2×2), полки №5-№6, перегородка посередине ---
+  const cx = x0+secW/2;
+  box(secW-2*t,t,DEP-0.02, M.inner, cx, 0.115, DEP/2);          // дно секции = полка №1
+  box(t, Y_ANT-0.1-t, DEP-0.05, M.inner, cx, (Y_ANT-0.1)/2+0.1, DEP/2);
+  [0.42, 0.72, 1.02, 1.32, 1.62, 1.88].forEach(y=>{     // ВСЕ полки на месте
+    box(secW/2-1.5*t,t,DEP-0.06, M.inner, cx-secW/4, y, DEP/2);
+    box(secW/2-1.5*t,t,DEP-0.06, M.inner, cx+secW/4, y, DEP/2);
+  });
+  // выдвижные ящики — в своих пролётах (0.72–1.02 и 1.02–1.32), высота фронта ~26 см
+  [0.74, 1.04].forEach(yBase=>{
+    [-1,1].forEach(sgn=>{
+      const tray = new THREE.Group();
+      tray.position.set(cx+sgn*secW/4, yBase, DEP/2);
+      scene.add(tray);
+      const tw = secW/2-0.07, td = DEP-0.16, fh = 0.26;
+      box(tw,0.014,td, M.inner, 0, 0.007, 0, tray);                  // дно
+      box(tw,fh,0.016, M.inner, 0, fh/2, td/2, tray);                // фронт во всю высоту
+      box(tw,fh-0.04,0.014, M.inner, 0, (fh-0.04)/2, -td/2, tray);   // зад
+      box(0.014,fh-0.04,td, M.inner, -tw/2+0.007, (fh-0.04)/2, 0, tray);
+      box(0.014,fh-0.04,td, M.inner,  tw/2-0.007, (fh-0.04)/2, 0, tray);
+      traysList.push(regOpen(tray,'slide',{dist:0.30}));
+    });
+  });
+  // --- секция 2: только две штанги (верх + середина) ---
+  const mkRod = (x,y)=>{
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.014,secW-0.06), M.rod);
+    r.rotation.z=Math.PI/2; r.position.set(x, y, DEP/2); r.castShadow=true; scene.add(r);
+  };
+  mkRod(x0+secW*1.5, 1.95);
+  mkRod(x0+secW*1.5, 1.05);
+  // --- секция 3: штанга наверху (как №1) + полка снизу ---
+  mkRod(x0+secW*2.5, 1.95);
+  box(secW-2*t,t,DEP-0.05, M.inner, x0+secW*2.5, 0.35, DEP/2);
+
+  // --- двери ---
+  const lowH = Y_ANT-0.1-gap, antH = H-Y_ANT-0.02-gap;
+  for(let i=0;i<n;i++){
+    const hingeLeft = (i%2===0);
+    const hx = x0 + dw*i + (hingeLeft?0:dw);
+    const off = hingeLeft? dw/2 : -dw/2;
+    const dir = hingeLeft? -1 : 1;
+    const edgeX = hingeLeft? off+dw/2-0.012 : off-dw/2+0.012;    // торцевая притворная кромка
+    const dg = makeDoor(dw-gap, lowH, M.facade, hx, 0.1+lowH/2+gap/2, DEP, off, 0.01, dir, (g)=>{
+      // торцевой профиль: тонкий, без накладной планки и без выхода ниже фасада
+      const sh = box(0.012,0.20,0.006, M.dark, edgeX, 0, 0.018, g);
+      shortEdgeHandles.push(sh);
+      const line = box(0.012,lowH-0.025,0.006, M.dark, edgeX, 0, 0.018, g);
+      line.visible=false; lineEdgeHandles.push(line);
+    });
+    dg.userData.o.ang = 1.40;                    // угол открывания дверей шкафа ~80°
+    if(i<2) sec1Doors.push(dg.userData.o);       // двери левой секции (с ящиками)
+    const ag = makeDoor(dw-gap, antH, M.facadeD, hx, Y_ANT+antH/2+0.01, DEP, off, 0.01, dir, (g)=>{
+      const line = box(0.012,antH-0.025,0.006, M.dark, edgeX, 0, 0.018, g);
+      line.visible=false; lineEdgeHandles.push(line);
+    });
+    ag.userData.o.ang = 1.40;
+  }
+})();
+
+// ===== банкетка: перестраиваемая (ширина и глубина — переключалки) =====
+let nicheLight = new THREE.PointLight(0xffe0b0, 0.85, 2.2);
+scene.add(nicheLight);
+const underBenchLight = new THREE.PointLight(0xffdfb0, 0.55, 1.8);
+scene.add(underBenchLight);
+let ledStrip, underLedStrip, lightMode='bench', monoMode='seat';
+let monoBenchMeshes=[], monoWallMeshes=[], monoCeilingMeshes=[], monoBeltMeshes=[], shelfLightMeshes=[];
+const bench = {toFloor:false, grps:{}};
+const benchRoot = new THREE.Group(); scene.add(benchRoot);
+function buildBench(){
+  // вычистить старые интерактивные элементы банкетки
+  for(let i=openables.length-1;i>=0;i--) if(openables[i].benchTag) openables.splice(i,1);
+  for(let i=clickables.length-1;i>=0;i--){
+    const ow=clickables[i].userData.owner;
+    if(ow && ow.userData.o && ow.userData.o.benchTag) clickables.splice(i,1);
+  }
+  while(benchRoot.children.length) benchRoot.remove(benchRoot.children[0]);
+  const x0=xBen, w=xCol-xBen, d=benD, R=benchRoot;
+  monoBenchMeshes=[]; monoWallMeshes=[]; monoCeilingMeshes=[];
+  monoWallMeshes.push(box(w,Y_ANT,0.02, M.wood, x0+w/2, Y_ANT/2, 0.03, R));
+  monoCeilingMeshes.push(box(w,0.02,d, M.wood, x0+w/2, Y_ANT, d/2+0.02, R));
+  monoBenchMeshes.push(box(w-0.02,0.02,d-0.02, M.wood, x0+w/2, 0.44, d/2+0.02, R));
+  box(w-0.06,0.07,d-0.08, M.cushion, x0+w/2, 0.485, d/2+0.02, R);   // подушка
+  for(let i=0;i<3;i++) box(0.02,0.09,0.03, M.dark, x0+w/2+(i-1)*0.22, 1.62, 0.06, R);
+  ledStrip = box(w-0.12,0.012,0.05, M.led, x0+w/2, Y_ANT-0.015, d-0.08, R);
+  underLedStrip = box(w-0.10,0.012,0.05, M.led, x0+w/2, 0.115, d-0.07, R);
+  nicheLight.position.set(x0+w/2, 1.9, 0.3);
+  underBenchLight.position.set(x0+w/2, 0.08, d-0.10);
+  function sides(bottom, nShelves){
+    const g = new THREE.Group(); R.add(g);
+    box(0.02,0.44-bottom,d-0.02, M.wood, x0+0.01, (0.44+bottom)/2, d/2, g);
+    box(0.02,0.44-bottom,d-0.02, M.wood, x0+w-0.01, (0.44+bottom)/2, d/2, g);
+    box(w-0.04,0.02,d-0.04, M.wood, x0+w/2, bottom+0.01, d/2, g);
+    for(let i=1;i<=nShelves;i++){
+      const y = bottom + i*(0.43-bottom)/(nShelves+1);
+      box(w-0.05,t,d-0.06, M.wood, x0+w/2, y, d/2, g);
+    }
+    return g;
+  }
+  bench.grps.sideFull = sides(0.02, 1);   // до пола: дно + 1 полка (суммарно 2)
+  bench.grps.sideGap  = sides(0.12, 0);   // с зазором: только дно
+  function doorFront(bottom){
+    const g = new THREE.Group(); R.add(g);
+    const dh = 0.43-bottom, dwd = (w-0.05)/2, yc = (0.43+bottom)/2;
+    const d1 = makeDoor(dwd, dh, M.wood, x0+0.02, yc, d, dwd/2, -0.01, -1, null, g);
+    const d2 = makeDoor(dwd, dh, M.wood, x0+w-0.02, yc, d, -dwd/2, -0.01, 1, null, g);
+    d1.userData.o.benchTag = d2.userData.o.benchTag = true;
+    return g;
+  }
+  bench.grps.doorsFull = doorFront(0.02);
+  bench.grps.doorsGap  = doorFront(0.12);
+  [bench.grps.sideFull,bench.grps.sideGap,bench.grps.doorsFull,bench.grps.doorsGap].forEach(g=>
+    g.traverse(m=>{if(m.isMesh) monoBenchMeshes.push(m);}));
+  updateBench();
+  updateMonochrome();
+  updateLighting();
+}
+function updateBench(){
+  const g = bench.grps, f = bench.toFloor;
+  g.sideFull.visible = f; g.sideGap.visible = !f;
+  g.doorsFull.visible = f; g.doorsGap.visible = !f;
+  if(underLedStrip) underLedStrip.visible=!f;
+  underBenchLight.visible=!f;
+}
+function updateMonochrome(){
+  const benchBlue=['bench','benchWall','all'].includes(monoMode);
+  const wallBlue=['wall','benchWall','all'].includes(monoMode);
+  monoBenchMeshes.forEach(m=>m.material=benchBlue?M.bluePanel:M.wood);
+  monoWallMeshes.forEach(m=>m.material=wallBlue?M.bluePanel:M.wood);
+  // Потолок ниши синий только в полном варианте, не в «сидушка + банкетка».
+  monoCeilingMeshes.forEach(m=>m.material=monoMode==='all'?M.bluePanel:M.wood);
+  monoBeltMeshes.forEach(m=>m.material=monoMode==='all'?M.bluePanel:M.facadeD);
+}
+function updateLighting(){
+  const benchOn=lightMode==='bench';
+  nicheLight.visible=benchOn;
+  if(ledStrip){ledStrip.visible=benchOn; ledStrip.material=benchOn?M.led:M.inner;}
+  shelfLightMeshes.forEach(m=>m.visible=lightMode==='shelf');
+}
+buildBench();
+
+// ===== стеллаж 300/400 × 450/600, высота до Г-пояса (2.14) =====
+const grpBench = new THREE.Group(), grpRoom = new THREE.Group();
+scene.add(grpBench, grpRoom);
+grpRoom.visible=false;
+const electricRoot = new THREE.Group(); scene.add(electricRoot);
+function buildElectric(){
+  while(electricRoot.children.length) electricRoot.remove(electricRoot.children[0]);
+  if(colDepth>=0.55){
+    // 600: исходные точки выводим на доступную наружную боковину стеллажа.
+    const x=WALL+0.012, z=colDepth-0.10;
+    box(0.014,0.085,0.085,M.white,x,0.251,z,electricRoot);
+    box(0.014,0.085,0.085,M.white,x,0.904,z,electricRoot);
+    box(0.014,0.085,0.18,M.black,x,1.40,z-0.04,electricRoot);
+  }else{
+    // 450: элементы остаются на исходной стене и доступны за торцом корпуса.
+    box(0.02,0.085,0.085,M.white,WALL-0.045,0.251,0.5075,electricRoot);
+    box(0.02,0.085,0.085,M.white,WALL-0.045,0.904,0.5075,electricRoot);
+    box(0.02,0.085,0.18,M.black,WALL-0.045,1.40,0.39,electricRoot);
+  }
+}
+function buildColumn(){
+  [grpBench, grpRoom].forEach(g=>{ while(g.children.length) g.remove(g.children[0]); });
+  const x0=xCol, w=COLW, d=colDepth, n=6, e=0.004, CH=COL_H;
+  shelfLightMeshes=[];
+  function shelves(g){
+    const ys=[0.60,1.02,1.24,1.55,1.82];
+    ys.forEach(y=>
+      box(w-2*t-e,t,d-2*e-0.01, M.wood, x0+w/2, y, d/2, g));
+    const bounds=[0.46,...ys,CH-t];
+    for(let i=0;i<bounds.length-1;i++){
+      const a=bounds[i]+0.025,b=bounds[i+1]-0.025;
+      const strip=box(0.012,b-a,0.018,M.led,x0+t+0.012,(a+b)/2,d-0.035,g);
+      strip.visible=false; shelfLightMeshes.push(strip);
+    }
+  }
+  function solidBase(g){box(w,0.44,d,M.wood,x0+w/2,0.22,d/2,g);}
+  function sideCorner(g){
+    const x = x0+w-0.01;
+    box(0.02,CH,d,M.wood,x,CH/2,d/2,g);
+  }
+  (function(g){ // к банкетке
+    solidBase(g);
+    box(w,t,d, M.wood, x0+w/2, CH-t/2, d/2, g);
+    sideCorner(g);
+    box(w,CH,0.02, M.wood, x0+w/2, CH/2, 0.03, g);
+    box(w,CH,0.02, M.wood, x0+w/2, CH/2, d-0.01, g);
+    shelves(g);
+  })(grpBench);
+  (function(g){ // в комнату
+    solidBase(g);
+    box(0.02,CH,d, M.wood, x0+0.01, CH/2, d/2, g);
+    sideCorner(g);
+    box(w-2*t,t,d, M.wood, x0+w/2, CH-t/2, d/2, g);
+    box(w,CH,0.02, M.wood, x0+w/2, CH/2, 0.03, g);
+    shelves(g);
+  })(grpRoom);
+  buildElectric();
+  updateLighting();
+}
+buildColumn();
+
+// ===== Г-образный антресольный пояс (перестраиваемый: глубина = банкетке/колонне) =====
+const beltRoot = new THREE.Group(); scene.add(beltRoot);
+function buildBelt(){
+  for(let i=openables.length-1;i>=0;i--) if(openables[i].beltTag) openables.splice(i,1);
+  for(let i=clickables.length-1;i>=0;i--){
+    const ow=clickables[i].userData.owner;
+    if(ow && ow.userData.o && ow.userData.o.beltTag) clickables.splice(i,1);
+  }
+  while(beltRoot.children.length) beltRoot.remove(beltRoot.children[0]);
+  monoBeltMeshes=[];
+  const y0=2.10, h=H-y0-0.02, dep=beltDep, R=beltRoot;   // низ пояса 2.10 — единая линия
+  const yc=y0+h/2;
+  // ===== ветка над дверью: НАЧИНАЕТСЯ от торца полки над банкеткой: z 0.45..1.75 =====
+  const z0=dep, z1=1.75, len=z1-z0, zm=(z0+z1)/2;
+  box(dep,t,len, M.carcass, WALL-dep/2, y0+t/2, zm, R);
+  box(dep,t,len, M.carcass, WALL-dep/2, y0+h-t/2, zm, R);
+  box(dep,h-2*t,t, M.carcass, WALL-dep/2, yc, z0+t/2, R);
+  box(dep,h-2*t,t, M.carcass, WALL-dep/2, yc, z1-t/2, R);
+  box(dep-0.02,h-2*t,t, M.carcass, WALL-dep/2, yc, zm, R);
+  box(dep-0.03,t,len/2-0.05, M.carcass, WALL-dep/2, yc-0.02, z0+len/4, R);
+  // щиток (295×360, выступ 25 мм) и блок 3 розеток — внутри
+  box(0.025,0.36,0.295, M.white, WALL-0.0125, 2.485, 1.3175, R);
+  box(0.04,0.085,0.225, M.white, WALL-0.045, 2.3225, 0.7525, R);
+  const fw = len/2;
+  [[z0, +1, -1],[z1, -1, +1]].forEach(([hz,zoff,dir])=>{
+    const g = new THREE.Group(); g.position.set(WALL-dep, yc, hz); R.add(g);
+    box(0.02, h-gap, fw-gap, M.facadeD, -0.012, 0, zoff*fw/2, g);
+    regOpen(g,'door',{dir, ang:1.42, beltTag:true});
+  });
+  // ветка над банкеткой и колонной: x xBen..WALL
+  const lw2 = WALL-xBen;
+  box(lw2,t,dep, M.carcass, xBen+lw2/2, y0+t/2, dep/2, R);
+  box(lw2,t,dep, M.carcass, xBen+lw2/2, y0+h-t/2, dep/2, R);
+  box(t,h-2*t,dep, M.carcass, xBen+t/2, yc, dep/2, R);
+  box(lw2,h-2*t,t, M.carcass, xBen+lw2/2, yc, 0.009+t/2, R);
+  // угол снаружи — торец перпендикулярной антресоли
+  monoBeltMeshes.push(box(dep, h-gap, 0.02, M.facadeD, WALL-dep/2, yc, dep+0.012, R));
+  // фальш-планка ~80 мм под петли
+  const fil = 0.08;
+  monoBeltMeshes.push(box(fil, h-gap, 0.02, M.facadeD, WALL-dep-fil/2, yc, dep+0.012, R));
+  box(t, h-2*t, 0.08, M.carcass, WALL-dep-fil+t/2, yc, dep-0.05, R);
+  // две дверцы, угол открывания ~80°
+  const dw2 = ((WALL-dep-fil) - xBen)/2;
+  const bd1 = makeDoor(dw2-gap, h-gap, M.facadeD, xBen, yc, dep,  dw2/2, 0.012, -1, null, R);
+  const bd2 = makeDoor(dw2-gap, h-gap, M.facadeD, WALL-dep-fil, yc, dep, -dw2/2, 0.012, +1, null, R);
+  bd1.userData.o.ang = bd2.userData.o.ang = 1.42;
+  bd1.userData.o.beltTag = bd2.userData.o.beltTag = true;
+  [bd1,bd2].forEach(g=>g.traverse(m=>{if(m.isMesh) monoBeltMeshes.push(m);}));
+  updateMonochrome();
+}
+buildBelt();
+
+// ===== входная дверь + электрика (позиции по уточнению) =====
+(function(){
+  // дверь (по фото 2038): проём в стене, белые откосы 160 вглубь, бежевая коробка, полотно на 190
+  const rev=0.16;
+  const beige = new THREE.MeshStandardMaterial({color:0xd8cdb0, roughness:.6});
+  box(rev,2.09,0.02, M.inner, WALL+0.06+rev/2, 2.09/2, 0.74);      // откос левый
+  box(rev,2.09,0.02, M.inner, WALL+0.06+rev/2, 2.09/2, 1.67);      // откос правый
+  box(rev,0.02,0.95, M.inner, WALL+0.06+rev/2, 2.08, 1.205);       // откос верхний
+  // коробка (бежевая рамка в глубине)
+  box(0.03,2.06,0.03, beige, WALL+0.06+rev, 1.03, 0.765);
+  box(0.03,2.06,0.03, beige, WALL+0.06+rev, 1.03, 1.645);
+  box(0.03,0.03,0.91, beige, WALL+0.06+rev, 2.055, 1.205);
+  box(0.04,1.98,0.87, M.door, WALL+0.06+rev+0.02, 0.07+0.99, 1.205); // полотно
+  box(rev+0.08,0.07,0.95, M.dark, WALL+0.06+rev/2, 0.035, 1.205);    // порожек
+  box(0.02,0.22,0.02, M.dark, WALL+0.06+rev-0.02, 1.03, 0.84);       // ручка
+  // Электрика строится отдельно: при 600 выводится на наружную боковину,
+  // при 450 остаётся на исходной стене.
+})();
+
+// ===== кровать (головой к главной стене, у окна) + стол от стеллажа в комнату =====
+(function(){
+  // кровать Vega Floor: низкая платформа + высокое мягкое изголовье (velvet blue)
+  box(1.48,0.30,2.06, M.bedBase, 0.80, 0.15, 1.22);
+  box(1.52,1.00,0.16, M.bedBase, 0.80, 0.50, 0.27);                 // изголовье до 1.0 м
+  for(let i=0;i<5;i++) box(0.28,0.92,0.03, M.bedBase, 0.20+i*0.3, 0.50, 0.355); // вертикальная строчка
+  box(1.40,0.16,1.90, M.bed, 0.80, 0.38, 1.27);
+  box(1.34,0.12,0.4, M.cushion, 0.80, 0.50, 0.58);
+  // стол 600×1200: короткой стороной (600) к фронту стеллажа, длинной — параллельно кровати
+  box(0.6,0.03,1.2, M.desk, xShf+0.3, 0.735, DEP+0.62);   // верх столешницы 0.75 = полка стеллажа
+  [[0.06,0.08],[0.54,0.08],[0.06,1.14],[0.54,1.14]].forEach(([ox,oz])=>
+    box(0.04,0.72,0.04, M.dark, xShf+ox, 0.36, DEP+0.05+oz));
+})();
+
+// ===== свет =====
+// окружение: небо/пол (мягкая заливка) + свет из окна + тёплый заполняющий
+scene.add(new THREE.HemisphereLight(0xe8f0f8, 0xb5a086, 0.55));
+const winLight = new THREE.DirectionalLight(0xf2f7ff, 0.75);   // окно у кровати (x=0)
+winLight.position.set(-3.5, 2.2, 1.6);
+winLight.target.position.set(3.5, 0.8, 1.4);
+winLight.castShadow = true;
+winLight.shadow.mapSize.set(2048,2048);
+winLight.shadow.bias = -0.0004;
+winLight.shadow.normalBias = 0.03;
+winLight.shadow.radius = 6;
+winLight.shadow.camera.left=-5; winLight.shadow.camera.right=9;
+winLight.shadow.camera.top=6; winLight.shadow.camera.bottom=-3;
+scene.add(winLight, winLight.target);
+const warmFill = new THREE.PointLight(0xffe9c8, 0.35, 12);      // тёплый свет из глубины комнаты
+warmFill.position.set(4.5, 2.3, 3.0); scene.add(warmFill);
+const ceilFill = new THREE.DirectionalLight(0xfff6e8, 0.22);    // мягкая подсветка фронтов
+ceilFill.position.set(3.5, 2.0, 6); scene.add(ceilFill);
+
+// ===== камера =====
+const target = new THREE.Vector3(3.6, 1.2, 0.9);
+let theta=-0.45, phi=1.25, radius=7.8;
+function updCam(){
+  camera.position.set(
+    target.x + radius*Math.sin(phi)*Math.sin(theta),
+    target.y + radius*Math.cos(phi),
+    target.z + radius*Math.sin(phi)*Math.cos(theta));
+  camera.lookAt(target);
+}
+updCam();
+const PRESETS = {
+  cOver:  {t:[3.6,1.2,0.9],  th:-0.45, ph:1.25, r:7.8},
+  cBench: {t:[xBen+0.4,1.1,0.4], th:-0.55, ph:1.35, r:2.8},
+  cDesk:  {t:[xShf+0.3,0.9,0.8], th:0.5,  ph:1.3,  r:3.2},
+  cWrd:   {t:[xWrd+1.8,1.3,0.6], th:0.0,  ph:1.3,  r:4.6},
+};
+Object.keys(PRESETS).forEach(id=>{
+  document.getElementById(id).onclick=()=>{
+    const p=PRESETS[id];
+    target.set(...p.t); theta=p.th; phi=p.ph; radius=p.r*(innerWidth<=760?1.45:1); updCam();
+    ['cOver','cBench','cDesk','cWrd'].forEach(i=>document.getElementById(i).classList.toggle('on', i===id));
+  };
+});
+function applyViewport(){
+  camera.fov=innerWidth<=760?58:50;
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+}
+if(innerWidth<=760){radius=11.2;updCam();}
+applyViewport();
+
+// ===== UI =====
+function bindPair(idA,idB,onA,onB){
+  const a=document.getElementById(idA), b=document.getElementById(idB);
+  a.onclick=()=>{onA(); a.classList.add('on'); b.classList.remove('on');};
+  b.onclick=()=>{onB(); b.classList.add('on'); a.classList.remove('on');};
+}
+bindPair('bBench','bRoom',
+  ()=>{grpBench.visible=true; grpRoom.visible=false;},
+  ()=>{grpBench.visible=false; grpRoom.visible=true;});
+let handleMode='lower';
+function updHandles(){
+  shortEdgeHandles.forEach(m=>m.visible=handleMode==='lower');
+  lineEdgeHandles.forEach(m=>m.visible=handleMode==='line');
+}
+bindPair('hLower','hLine',()=>{handleMode='lower';updHandles();},()=>{handleMode='line';updHandles();});
+updHandles();
+bindPair('zGap','zFloor', ()=>{bench.toFloor=false; updateBench();}, ()=>{bench.toFloor=true; updateBench();});
+
+const monoButtons={monoSeat:'seat',monoWall:'wall',monoBench:'bench',monoBenchWall:'benchWall',monoAll:'all'};
+Object.entries(monoButtons).forEach(([id,mode])=>{
+  document.getElementById(id).onclick=()=>{
+    monoMode=mode; updateMonochrome();
+    Object.keys(monoButtons).forEach(key=>document.getElementById(key).classList.toggle('on',key===id));
+  };
+});
+
+const lightButtons={lightBench:'bench',lightShelf:'shelf',lightNone:'none'};
+Object.entries(lightButtons).forEach(([id,mode])=>{
+  document.getElementById(id).onclick=()=>{
+    lightMode=mode; updateLighting();
+    Object.keys(lightButtons).forEach(key=>document.getElementById(key).classList.toggle('on',key===id));
+  };
+});
+
+const ctrl=document.getElementById('ctrl'), ctrlToggle=document.getElementById('ctrlToggle');
+function syncMobileControls(){
+  if(matchMedia('(max-width:760px)').matches){ctrl.classList.add('collapsed');ctrlToggle.setAttribute('aria-expanded','false');}
+  else{ctrl.classList.remove('collapsed');ctrlToggle.setAttribute('aria-expanded','true');}
+}
+ctrlToggle.onclick=()=>{const collapsed=ctrl.classList.toggle('collapsed');ctrlToggle.setAttribute('aria-expanded',String(!collapsed));ctrlToggle.textContent=collapsed?'Параметры':'Свернуть параметры';};
+syncMobileControls();
+// ===== режим размеров =====
+const dimGroup = new THREE.Group(); scene.add(dimGroup); dimGroup.visible=false;
+const dimMat = new THREE.LineBasicMaterial({color:0x7a3b1e, transparent:true, opacity:.6});
+const dimLayer = document.createElement('div'); dimLayer.id='dimLayer'; document.body.appendChild(dimLayer);
+let dimPts = [];
+function dimLabel(text,x,y,z){ dimPts.push({v:new THREE.Vector3(x,y,z), text}); }
+function dimLine(a,b){
+  const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]);
+  dimGroup.add(new THREE.Line(g, dimMat));
+}
+function buildDims(){
+  while(dimGroup.children.length) dimGroup.remove(dimGroup.children[0]);
+  dimLayer.innerHTML=''; dimPts=[];
+  const mm=v=>Math.round(v*1000), zf=0.72;
+  [[xShf,xWrd,'стеллаж 600'],[xWrd,xBen,'шкаф 6×600'],
+   [xBen,xCol,'банкетка '+mm(xCol-xBen)],[xCol,WALL,'стеллаж '+mm(COLW)]].forEach(([a,b,txt])=>{
+    dimLine([a,1.0,zf],[b,1.0,zf]);
+    dimLine([a,0.94,zf],[a,1.06,zf]); dimLine([b,0.94,zf],[b,1.06,zf]);
+    dimLabel(txt,(a+b)/2,1.0,zf);
+  });
+  dimLine([xBen+0.1,0.58,0],[xBen+0.1,0.58,benD]);
+  dimLabel('глуб. '+mm(benD), xBen+0.1, 0.58, benD/2);
+  dimLine([xCol+COLW/2,1.98,0],[xCol+COLW/2,1.98,colDepth]);
+  dimLabel('глуб. '+mm(colDepth), xCol+COLW/2, 1.98, colDepth/2);
+  dimLine([xWrd+0.3,1.55,0],[xWrd+0.3,1.55,DEP]);
+  dimLabel('глуб. 600', xWrd+0.3, 1.55, DEP/2);
+  dimLine([xShf-0.12,0,0.15],[xShf-0.12,H,0.15]);
+  dimLabel('h 2800', xShf-0.12, H-0.25, 0.15);
+  dimLabel('антресоли с 2100', xBen+0.4, Y_ANT+0.03, benD+0.06);
+  dimLabel('стол 120×60 h75', xShf+0.3, 0.78, DEP+1.28);
+  dimLabel('дверь 952×2090', WALL-0.03, 2.0, 1.2);
+  dimPts.forEach(p=>{
+    const el=document.createElement('div'); el.className='dim'; el.textContent=p.text;
+    dimLayer.appendChild(el); p.el=el;
+  });
+}
+const _pv = new THREE.Vector3();
+function updateDimLabels(){
+  if(!dimGroup.visible){ dimLayer.style.display='none'; return; }
+  dimLayer.style.display='';
+  dimPts.forEach(p=>{
+    _pv.copy(p.v).project(camera);
+    if(_pv.z>1 || _pv.z<-1){ p.el.style.display='none'; return; }
+    p.el.style.display='';
+    p.el.style.left=((_pv.x+1)/2*innerWidth)+'px';
+    p.el.style.top=((1-_pv.y)/2*innerHeight)+'px';
+  });
+}
+const dimsBtn = document.getElementById('dims');
+dimsBtn.onclick = ()=>{
+  dimGroup.visible = !dimGroup.visible;
+  if(dimGroup.visible) buildDims();
+  dimsBtn.classList.toggle('on', dimGroup.visible);
+  dimsBtn.textContent = dimGroup.visible? 'скрыть размеры' : 'показать размеры';
+};
+function refreshDims(){ if(dimGroup.visible) buildDims(); }
+
+function setDepth(v){
+  colDepth=benD=beltDep=v;
+  buildColumn(); buildBench(); buildBelt(); refreshDims();
+}
+bindPair('depth450','depth600',()=>setDepth(0.45),()=>setDepth(0.60));
+['cw300','cw400'].forEach(id=>{
+  document.getElementById(id).onclick=()=>{
+    COLW=(+id.slice(2))/1000; xCol=WALL-COLW;
+    buildColumn(); buildBench(); refreshDims();
+    ['cw300','cw400'].forEach(i=>document.getElementById(i).classList.toggle('on', i===id));
+  };
+});
+let allOpen=false;
+document.getElementById('dAll').onclick=()=>{
+  allOpen=!allOpen;
+  openables.forEach(o=>{
+    o.open=allOpen;
+    o.target = o.type==='door' ? (allOpen? o.dir*(o.ang||1.8) : 0) : (allOpen? o.dist : 0);
+  });
+};
+
+// ===== указатель =====
+const cvs = renderer.domElement;
+const raycaster = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let drag=false, pan=false, px=0, py=0, moved=0, pinchD=0;
+const activeTouchPointers=new Set();
+function visible(o){ let p=o; while(p){ if(p.visible===false) return false; p=p.parent; } return true; }
+function doRay(cx,cy){
+  ptr.x=(cx/innerWidth)*2-1; ptr.y=-(cy/innerHeight)*2+1;
+  raycaster.setFromCamera(ptr,camera);
+  const hits = raycaster.intersectObjects(clickables);
+  for(const h of hits){
+    const owner = h.object.userData.owner;
+    if(!owner || !visible(owner)) continue;
+    const o = owner.userData.o;
+    o.open=!o.open;
+    o.target = o.type==='door' ? (o.open? o.dir*(o.ang||1.8) : 0) : (o.open? o.dist : 0);
+    // закрываем дверь левой секции → задвигаем её открытые ящики
+    if(!o.open && sec1Doors.includes(o)) traysList.forEach(tr=>{ tr.open=false; tr.target=0; });
+    break;
+  }
+}
+cvs.addEventListener('dblclick', e=>{      // новый центр вращения
+  ptr.x=(e.clientX/innerWidth)*2-1; ptr.y=-(e.clientY/innerHeight)*2+1;
+  raycaster.setFromCamera(ptr,camera);
+  const all = raycaster.intersectObjects(scene.children, true).filter(h=>visible(h.object));
+  if(all.length){ target.copy(all[0].point); radius=Math.max(1.6, radius*0.6); updCam(); }
+});
+cvs.addEventListener('pointerdown', e=>{
+  if(e.pointerType==='touch'){
+    activeTouchPointers.add(e.pointerId);
+    drag=activeTouchPointers.size===1;
+  }
+  else { drag=e.button===0; pan=e.button===2; }
+  px=e.clientX; py=e.clientY; moved=0;
+  cvs.setPointerCapture(e.pointerId);
+});
+cvs.addEventListener('pointermove', e=>{
+  if(e.pointerType==='touch'&&activeTouchPointers.size>1) return;
+  if(!drag&&!pan) return;
+  const dx=e.clientX-px, dy=e.clientY-py; px=e.clientX; py=e.clientY;
+  moved+=Math.abs(dx)+Math.abs(dy);
+  if(drag){theta-=dx*0.005; phi=Math.min(1.55,Math.max(0.15,phi-dy*0.005)); updCam();}
+  if(pan){
+    const s=radius*0.0012;
+    const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0);
+    const up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);
+    target.addScaledVector(right,-dx*s).addScaledVector(up,dy*s); updCam();
+  }
+});
+cvs.addEventListener('pointerup', e=>{
+  if(e.pointerType==='touch') activeTouchPointers.delete(e.pointerId);
+  if(moved<6&&activeTouchPointers.size===0) doRay(e.clientX,e.clientY);
+  drag=pan=false;
+});
+cvs.addEventListener('pointercancel',e=>{activeTouchPointers.delete(e.pointerId);drag=pan=false;});
+cvs.addEventListener('contextmenu', e=>e.preventDefault());
+addEventListener('wheel', e=>{radius=Math.min(16,Math.max(1.2,radius*(1+e.deltaY*0.001))); updCam();});
+cvs.addEventListener('touchstart', e=>{ if(e.touches.length===2){ drag=false;
+  pinchD=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);} }, {passive:true});
+cvs.addEventListener('touchmove', e=>{ if(e.touches.length===2){
+  const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+  radius=Math.min(16,Math.max(1.2,radius*pinchD/d)); pinchD=d; updCam();} }, {passive:true});
+addEventListener('resize', ()=>{applyViewport();syncMobileControls();});
+
+// ===== цикл =====
+(function loop(){
+  requestAnimationFrame(loop);
+  openables.forEach(o=>{
+    if(o.type==='door'){ o.g.rotation.y += (o.target-o.g.rotation.y)*0.12; }
+    else { o.g.position.z += (o.base+o.target-o.g.position.z)*0.12; }
+  });
+  updateDimLabels();
+  renderer.render(scene,camera);
+})();
+</script>
+</body>
+</html>
