@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>3D – мебельная стенка студии (v26)</title>
+<title>3D – мебельная стенка студии (v27)</title>
 <style>
   :root{--paper:#f4f2ee;--ink:#242523;--muted:#777a76;--line:#c7c4bd;--active:#4b4d48;--accent:#7186a8;}
   *{box-sizing:border-box}
@@ -47,9 +47,9 @@
 </head>
 <body>
 <nav class="site-nav" aria-label="Разделы проекта">
-  <a href="./index.html">Проект</a><a href="./3d.html?v=26" aria-current="page">3D</a><a href="./moodboard.html">Референсы</a><a href="./decisions.html">Решения</a>
+  <a href="./index.html">Проект</a><a href="./3d.html?v=27" aria-current="page">3D</a><a href="./moodboard.html">Референсы</a><a href="./decisions.html">Решения</a>
 </nav>
-<div id="info" class="panel"><b>Мебельная стенка – v26</b><br>
+<div id="info" class="panel"><b>Мебельная стенка – v27</b><br>
 <span class="hint">Вращение – мышь/палец · зум – колесо/щипок · сдвиг – правая кнопка<br>
 <b>Двойной клик по точке – новый центр вращения.</b><br></span>
 Клик по фасаду открывает дверь или лоток.
@@ -264,7 +264,8 @@ fl.rotation.x = -Math.PI/2; fl.position.set(WALL/2-0.2, 0, 1.9); fl.receiveShado
 scene.add(fl);
 // розетки на главной стене (за стеллажом — вырез!; над столом)
 box(0.152,0.08,0.02, M.white, xShf+0.08, 0.253, 0.045);
-box(0.224,0.08,0.02, M.white, xShf-0.35, 1.005, 0.045);
+const BED_OUTLET_Y=1.35;
+box(0.224,0.08,0.02, M.white, xShf-0.35, BED_OUTLET_Y, 0.045);
 
 // ===== стеллаж 600 у кровати =====
 (function(){
@@ -273,11 +274,14 @@ box(0.224,0.08,0.02, M.white, xShf-0.35, 1.005, 0.045);
   box(t,H,d, M.wood, x0+w-t/2, H/2, d/2);
   box(w-2*t,t,d, M.wood, x0+w/2, H-t/2, d/2);
   box(w-2*t,t,d, M.wood, x0+w/2, t/2+0.02, d/2);
-  // полка №2 ровно на 0.75 — заподлицо со столешницей (стол h=750)
-  const ys=[0.375, 0.75, 1.125, 1.5, 1.875, 2.25, 2.625];
+  // Верх столешницы – 0.75; верхние ячейки, включая верхнюю, имеют равный просвет.
+  const tableShelfY=0.75-t/2;
+  const lowerYs=evenShelfCenters(0.02+t,tableShelfY-t/2,1,t);
+  const upperYs=evenShelfCenters(tableShelfY+t/2,H-t,5,t);
+  const ys=[...lowerYs,tableShelfY,...upperYs];
   ys.forEach(y=>box(w-2*t-e,t,d-e, M.wood, x0+w/2, y, d/2));
   const dividerX=x0+w/2;
-  const lv=[...ys.slice(2), H-t/2];
+  const lv=[...upperYs, H-t/2];
   for(let i=0;i<lv.length-1;i++){
     const yB=lv[i]+t/2, yT=lv[i+1]-t/2;
     box(t, yT-yB-e, d-e, M.wood, dividerX, (yB+yT)/2, d/2);
@@ -285,10 +289,11 @@ box(0.224,0.08,0.02, M.white, xShf-0.35, 1.005, 0.045);
 })();
 
 // ===== шкаф 3600 =====
-const lowerEdgeHandles = [], upperEdgeHandles = [];
-function makeEdgeProfile(h,edgeX,g){
+const referenceEdgeHandles = [], continuousEdgeHandles = [];
+function makeEdgeProfile(h,edgeX,edgeDir,y,g){
   // Профиль закрывает торец фасада; на лицевой плоскости остаётся только тонкая кромка.
-  return box(0.004,h,0.018,M.handle,edgeX,0,0.009,g);
+  const profileW=0.005;
+  return box(profileW,h,0.006,M.handle,edgeX+edgeDir*profileW/2,y,0.019,g);
 }
 const traysList = [], sec1Doors = [];   // ящики левой секции + её двери (для автозакрытия)
 (function(){
@@ -341,15 +346,21 @@ const traysList = [], sec1Doors = [];   // ящики левой секции + 
     const off = hingeLeft? dw/2 : -dw/2;
     const dir = hingeLeft? -1 : 1;
     const doorW=dw-gap;
-    const edgeX = hingeLeft? off+doorW/2-0.002 : off-doorW/2+0.002;
+    const freeEdge = hingeLeft? off+doorW/2 : off-doorW/2;
+    const edgeDir = hingeLeft? 1 : -1;
     const dg = makeDoor(doorW, lowH, M.facade, hx, 0.1+lowH/2+gap/2, DEP, off, 0.01, dir, (g)=>{
-      lowerEdgeHandles.push(makeEdgeProfile(lowH-0.025,edgeX,g));
+      // Референс: длинный профиль начинается почти от низа и заканчивается ниже середины фасада.
+      const referenceH=0.96;
+      const referenceY=-lowH/2+referenceH/2+0.012;
+      referenceEdgeHandles.push(makeEdgeProfile(referenceH,freeEdge,edgeDir,referenceY,g));
+      const profile=makeEdgeProfile(lowH-0.025,freeEdge,edgeDir,0,g);
+      profile.visible=false; continuousEdgeHandles.push(profile);
     });
     dg.userData.o.ang = 1.40;                    // угол открывания дверей шкафа ~80°
     if(i<2) sec1Doors.push(dg.userData.o);       // двери левой секции (с ящиками)
     const ag = makeDoor(doorW, antH, M.facadeD, hx, Y_ANT+antH/2+0.01, DEP, off, 0.01, dir, (g)=>{
-      const profile=makeEdgeProfile(antH-0.025,edgeX,g);
-      profile.visible=false; upperEdgeHandles.push(profile);
+      const profile=makeEdgeProfile(antH-0.025,freeEdge,edgeDir,0,g);
+      profile.visible=false; continuousEdgeHandles.push(profile);
     });
     ag.userData.o.ang = 1.40;
   }
@@ -443,17 +454,20 @@ grpRoom.visible=false;
 const electricRoot = new THREE.Group(); scene.add(electricRoot);
 function buildElectric(){
   while(electricRoot.children.length) electricRoot.remove(electricRoot.children[0]);
+  const outletWidth=0.085, panelWidth=0.18;
   if(colDepth>=0.55){
-    // 600: исходные точки выводим на доступную наружную боковину стеллажа.
-    const x=WALL+0.012, z=colDepth-0.10;
-    box(0.014,0.085,0.085,M.white,x,0.251,z,electricRoot);
-    box(0.014,0.085,0.085,M.white,x,0.904,z,electricRoot);
-    box(0.014,0.085,0.18,M.black,x,1.40,z-0.04,electricRoot);
+    // 600: все три точки выводим на доступную наружную боковину стеллажа.
+    const x=WALL+0.012, frontEdge=colDepth-0.05;
+    const outletZ=frontEdge-outletWidth/2, panelZ=frontEdge-panelWidth/2;
+    box(0.014,0.085,outletWidth,M.white,x,0.251,outletZ,electricRoot);
+    box(0.014,0.085,outletWidth,M.white,x,0.904,outletZ,electricRoot);
+    box(0.014,0.085,panelWidth,M.black,x,1.40,panelZ,electricRoot);
   }else{
-    // 450: элементы остаются на исходной стене и доступны за торцом корпуса.
-    box(0.02,0.085,0.085,M.white,WALL-0.045,0.251,0.5075,electricRoot);
-    box(0.02,0.085,0.085,M.white,WALL-0.045,0.904,0.5075,electricRoot);
-    box(0.02,0.085,0.18,M.black,WALL-0.045,1.40,0.39,electricRoot);
+    // 450: элементы остаются на стене; левые кромки панели и розеток совпадают.
+    const outletZ=0.5075, panelZ=outletZ-outletWidth/2+panelWidth/2;
+    box(0.02,0.085,outletWidth,M.white,WALL-0.045,0.251,outletZ,electricRoot);
+    box(0.02,0.085,outletWidth,M.white,WALL-0.045,0.904,outletZ,electricRoot);
+    box(0.02,0.085,panelWidth,M.black,WALL-0.045,1.40,panelZ,electricRoot);
   }
 }
 function buildColumn(){
@@ -650,8 +664,8 @@ bindPair('bBench','bRoom',
   ()=>{grpBench.visible=false; grpRoom.visible=true;});
 let handleMode='lower';
 function updHandles(){
-  lowerEdgeHandles.forEach(m=>m.visible=true);
-  upperEdgeHandles.forEach(m=>m.visible=handleMode==='line');
+  referenceEdgeHandles.forEach(m=>m.visible=handleMode==='lower');
+  continuousEdgeHandles.forEach(m=>m.visible=handleMode==='line');
 }
 bindPair('hLower','hLine',()=>{handleMode='lower';updHandles();},()=>{handleMode='line';updHandles();});
 updHandles();
