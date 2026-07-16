@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>3D – мебельная стенка студии (v24, восстановлено)</title>
+<title>3D – мебельная стенка студии (v25)</title>
 <style>
   :root{--paper:#f4f2ee;--ink:#242523;--muted:#777a76;--line:#c7c4bd;--active:#4b4d48;--accent:#7186a8;}
   *{box-sizing:border-box}
@@ -17,7 +17,7 @@
   #info{top:54px;left:12px;padding:9px 13px;max-width:340px;}
   #info b{font-size:14px;}
   #info .hint{color:#8a857e;font-size:11.5px;}
-  #ctrl{top:54px;right:12px;padding:10px 14px;width:252px;max-height:calc(100vh - 66px);overflow:auto;z-index:15;overscroll-behavior:contain;}
+  #ctrl{top:54px;right:12px;padding:10px 14px;width:252px;max-height:calc(100vh - 66px);overflow:auto;z-index:15;overscroll-behavior:contain;touch-action:pan-y;}
   #ctrl b{display:block;margin-bottom:1px;font-size:12px;}
   #ctrl .grp{margin-bottom:8px;}
   button{font-family:inherit;font-size:12px;min-height:34px;padding:5px 9px;margin-top:4px;border:1px solid #b8b4ae;border-radius:8px;background:#fff;cursor:pointer;display:block;width:100%;text-align:left;}
@@ -47,9 +47,9 @@
 </head>
 <body>
 <nav class="site-nav" aria-label="Разделы проекта">
-  <a href="./index.html">Проект</a><a href="./3d.html" aria-current="page">3D</a><a href="./moodboard.html">Референсы</a><a href="./decisions.html">Решения</a>
+  <a href="./index.html">Проект</a><a href="./3d.html?v=25" aria-current="page">3D</a><a href="./moodboard.html">Референсы</a><a href="./decisions.html">Решения</a>
 </nav>
-<div id="info" class="panel"><b>Мебельная стенка – v24</b> <span style="color:#7186a8">восстановленная версия</span><br>
+<div id="info" class="panel"><b>Мебельная стенка – v25</b><br>
 <span class="hint">Вращение – мышь/палец · зум – колесо/щипок · сдвиг – правая кнопка<br>
 <b>Двойной клик по точке – новый центр вращения.</b><br></span>
 Клик по фасаду открывает дверь или лоток.
@@ -196,6 +196,7 @@ const M = {
   bedBase: new THREE.MeshStandardMaterial({map:fabricTex('#5a6a8a'), roughness:.95}),
   desk:    new THREE.MeshStandardMaterial({map:woodTex, roughness:.5}),
   rod:     new THREE.MeshStandardMaterial({color:0x777772, roughness:.3, metalness:.7}),
+  handle:  new THREE.MeshStandardMaterial({color:0x4f5251, roughness:.24, metalness:.72}),
   led:     new THREE.MeshStandardMaterial({color:0xfff2d9, emissive:0xffd9a0, emissiveIntensity:1.2}),
   bluePanel:new THREE.MeshStandardMaterial({color:0x7186a8, roughness:.62}),
 };
@@ -204,6 +205,10 @@ function box(w,h,d,mat,x,y,z, parent){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
   m.position.set(x,y,z); m.castShadow = m.receiveShadow = true;
   (parent||scene).add(m); return m;
+}
+function evenShelfCenters(bottomSurface,topSurface,count,thickness){
+  const opening=(topSurface-bottomSurface-count*thickness)/(count+1);
+  return Array.from({length:count},(_,i)=>bottomSurface+opening*(i+1)+thickness*(i+0.5));
 }
 
 // ===== размеры из обмеров =====
@@ -215,6 +220,7 @@ let colDepth = 0.60, benD = 0.60, beltDep = 0.60;  // банкетка и сте
 const xBen = WALL - 1.224;           // граница шкаф/банкетка фиксирована (400+824 = 300+924)
 let xCol = WALL - COLW;
 const xWrd = xBen - WRD_W, xShf = xWrd - SHF_W;
+const RADIATOR_RIGHT=0.11, BED_CLEARANCE=0.03;
 
 // ===== интерактив =====
 const clickables = [];
@@ -270,18 +276,20 @@ box(0.224,0.08,0.02, M.white, xShf-0.35, 1.005, 0.045);
   // полка №2 ровно на 0.75 — заподлицо со столешницей (стол h=750)
   const ys=[0.375, 0.75, 1.125, 1.5, 1.875, 2.25, 2.625];
   ys.forEach(y=>box(w-2*t-e,t,d-e, M.wood, x0+w/2, y, d/2));
-  const off=(w-2*t)/3;
-  let side=1;
+  const dividerX=x0+w/2;
   const lv=[...ys.slice(2), H-t/2];
   for(let i=0;i<lv.length-1;i++){
     const yB=lv[i]+t/2, yT=lv[i+1]-t/2;
-    box(t, yT-yB-e, d-e, M.wood, side>0? x0+w-t-off : x0+t+off, (yB+yT)/2, d/2);
-    side=-side;
+    box(t, yT-yB-e, d-e, M.wood, dividerX, (yB+yT)/2, d/2);
   }
 })();
 
 // ===== шкаф 3600 =====
-const shortEdgeHandles = [], lineEdgeHandles = [];
+const lowerEdgeHandles = [], upperEdgeHandles = [];
+function makeEdgeProfile(h,edgeX,g){
+  // Профиль закрывает торец фасада; на лицевой плоскости остаётся только тонкая кромка.
+  return box(0.004,h,0.018,M.handle,edgeX,0,0.009,g);
+}
 const traysList = [], sec1Doors = [];   // ящики левой секции + её двери (для автозакрытия)
 (function(){
   const x0=xWrd, n=6, dw=WRD_W/n, secW=1.2;
@@ -332,19 +340,16 @@ const traysList = [], sec1Doors = [];   // ящики левой секции + 
     const hx = x0 + dw*i + (hingeLeft?0:dw);
     const off = hingeLeft? dw/2 : -dw/2;
     const dir = hingeLeft? -1 : 1;
-    const edgeX = hingeLeft? off+dw/2-0.012 : off-dw/2+0.012;    // торцевая притворная кромка
-    const dg = makeDoor(dw-gap, lowH, M.facade, hx, 0.1+lowH/2+gap/2, DEP, off, 0.01, dir, (g)=>{
-      // торцевой профиль: тонкий, без накладной планки и без выхода ниже фасада
-      const sh = box(0.012,0.20,0.006, M.dark, edgeX, 0, 0.018, g);
-      shortEdgeHandles.push(sh);
-      const line = box(0.012,lowH-0.025,0.006, M.dark, edgeX, 0, 0.018, g);
-      line.visible=false; lineEdgeHandles.push(line);
+    const doorW=dw-gap;
+    const edgeX = hingeLeft? off+doorW/2-0.002 : off-doorW/2+0.002;
+    const dg = makeDoor(doorW, lowH, M.facade, hx, 0.1+lowH/2+gap/2, DEP, off, 0.01, dir, (g)=>{
+      lowerEdgeHandles.push(makeEdgeProfile(lowH-0.025,edgeX,g));
     });
     dg.userData.o.ang = 1.40;                    // угол открывания дверей шкафа ~80°
     if(i<2) sec1Doors.push(dg.userData.o);       // двери левой секции (с ящиками)
-    const ag = makeDoor(dw-gap, antH, M.facadeD, hx, Y_ANT+antH/2+0.01, DEP, off, 0.01, dir, (g)=>{
-      const line = box(0.012,antH-0.025,0.006, M.dark, edgeX, 0, 0.018, g);
-      line.visible=false; lineEdgeHandles.push(line);
+    const ag = makeDoor(doorW, antH, M.facadeD, hx, Y_ANT+antH/2+0.01, DEP, off, 0.01, dir, (g)=>{
+      const profile=makeEdgeProfile(antH-0.025,edgeX,g);
+      profile.visible=false; upperEdgeHandles.push(profile);
     });
     ag.userData.o.ang = 1.40;
   }
@@ -456,10 +461,10 @@ function buildColumn(){
   const x0=xCol, w=COLW, d=colDepth, n=6, e=0.004, CH=COL_H;
   shelfLightMeshes=[];
   function shelves(g){
-    const ys=[0.60,1.02,1.24,1.55,1.82];
+    const ys=evenShelfCenters(0.44,CH-t,5,t);
     ys.forEach(y=>
       box(w-2*t-e,t,d-2*e-0.01, M.wood, x0+w/2, y, d/2, g));
-    const bounds=[0.46,...ys,CH-t];
+    const bounds=[0.44,...ys,CH-t];
     for(let i=0;i<bounds.length-1;i++){
       const a=bounds[i]+0.025,b=bounds[i+1]-0.025;
       const strip=box(0.012,b-a,0.018,M.led,x0+t+0.012,(a+b)/2,d-0.035,g);
@@ -566,11 +571,14 @@ buildBelt();
 // ===== кровать (головой к главной стене, у окна) + стол от стеллажа в комнату =====
 (function(){
   // кровать Vega Floor: низкая платформа + высокое мягкое изголовье (velvet blue)
-  box(1.48,0.30,2.06, M.bedBase, 0.80, 0.15, 1.22);
-  box(1.52,1.00,0.16, M.bedBase, 0.80, 0.50, 0.27);                 // изголовье до 1.0 м
-  for(let i=0;i<5;i++) box(0.28,0.92,0.03, M.bedBase, 0.20+i*0.3, 0.50, 0.355); // вертикальная строчка
-  box(1.40,0.16,1.90, M.bed, 0.80, 0.38, 1.27);
-  box(1.34,0.12,0.4, M.cushion, 0.80, 0.50, 0.58);
+  const HEAD_W=1.52, HEAD_D=0.16, BED_D=2.06;
+  const BED_X=RADIATOR_RIGHT+BED_CLEARANCE+HEAD_W/2;
+  const HEAD_Z=HEAD_D/2, BED_Z=HEAD_D+BED_D/2;
+  box(1.48,0.30,BED_D, M.bedBase, BED_X, 0.15, BED_Z);
+  box(HEAD_W,1.00,HEAD_D, M.bedBase, BED_X, 0.50, HEAD_Z);           // задняя грань изголовья на стене z=0
+  for(let i=0;i<5;i++) box(0.28,0.92,0.03, M.bedBase, BED_X+(i-2)*0.3, 0.50, HEAD_D+0.015);
+  box(1.40,0.16,1.90, M.bed, BED_X, 0.38, HEAD_D+0.13+1.90/2);
+  box(1.34,0.12,0.4, M.cushion, BED_X, 0.50, HEAD_D+0.03+0.4/2);
   // стол 600×1200: короткой стороной (600) к фронту стеллажа, длинной — параллельно кровати
   box(0.6,0.03,1.2, M.desk, xShf+0.3, 0.735, DEP+0.62);   // верх столешницы 0.75 = полка стеллажа
   [[0.06,0.08],[0.54,0.08],[0.06,1.14],[0.54,1.14]].forEach(([ox,oz])=>
@@ -640,8 +648,8 @@ bindPair('bBench','bRoom',
   ()=>{grpBench.visible=false; grpRoom.visible=true;});
 let handleMode='lower';
 function updHandles(){
-  shortEdgeHandles.forEach(m=>m.visible=handleMode==='lower');
-  lineEdgeHandles.forEach(m=>m.visible=handleMode==='line');
+  lowerEdgeHandles.forEach(m=>m.visible=true);
+  upperEdgeHandles.forEach(m=>m.visible=handleMode==='line');
 }
 bindPair('hLower','hLine',()=>{handleMode='lower';updHandles();},()=>{handleMode='line';updHandles();});
 updHandles();
@@ -804,7 +812,10 @@ cvs.addEventListener('pointerup', e=>{
 });
 cvs.addEventListener('pointercancel',e=>{activeTouchPointers.delete(e.pointerId);drag=pan=false;});
 cvs.addEventListener('contextmenu', e=>e.preventDefault());
-addEventListener('wheel', e=>{radius=Math.min(16,Math.max(1.2,radius*(1+e.deltaY*0.001))); updCam();});
+cvs.addEventListener('wheel', e=>{
+  e.preventDefault();
+  radius=Math.min(16,Math.max(1.2,radius*(1+e.deltaY*0.001))); updCam();
+},{passive:false});
 cvs.addEventListener('touchstart', e=>{ if(e.touches.length===2){ drag=false;
   pinchD=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);} }, {passive:true});
 cvs.addEventListener('touchmove', e=>{ if(e.touches.length===2){
