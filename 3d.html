@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>3D – мебельная стенка студии (v25)</title>
+<title>3D – мебельная стенка студии (v26)</title>
 <style>
   :root{--paper:#f4f2ee;--ink:#242523;--muted:#777a76;--line:#c7c4bd;--active:#4b4d48;--accent:#7186a8;}
   *{box-sizing:border-box}
@@ -47,9 +47,9 @@
 </head>
 <body>
 <nav class="site-nav" aria-label="Разделы проекта">
-  <a href="./index.html">Проект</a><a href="./3d.html?v=25" aria-current="page">3D</a><a href="./moodboard.html">Референсы</a><a href="./decisions.html">Решения</a>
+  <a href="./index.html">Проект</a><a href="./3d.html?v=26" aria-current="page">3D</a><a href="./moodboard.html">Референсы</a><a href="./decisions.html">Решения</a>
 </nav>
-<div id="info" class="panel"><b>Мебельная стенка – v25</b><br>
+<div id="info" class="panel"><b>Мебельная стенка – v26</b><br>
 <span class="hint">Вращение – мышь/палец · зум – колесо/щипок · сдвиг – правая кнопка<br>
 <b>Двойной клик по точке – новый центр вращения.</b><br></span>
 Клик по фасаду открывает дверь или лоток.
@@ -571,13 +571,15 @@ buildBelt();
 // ===== кровать (головой к главной стене, у окна) + стол от стеллажа в комнату =====
 (function(){
   // кровать Vega Floor: низкая платформа + высокое мягкое изголовье (velvet blue)
-  const HEAD_W=1.52, HEAD_D=0.16, BED_D=2.06;
+  // По размерному плану: общий габарит 1510×2120, матрас 1400×2000.
+  const HEAD_W=1.51, HEAD_D=0.12, BED_W=1.51, BED_D=2.00;
+  const MATTRESS_W=1.40, MATTRESS_D=2.00;
   const BED_X=RADIATOR_RIGHT+BED_CLEARANCE+HEAD_W/2;
   const HEAD_Z=HEAD_D/2, BED_Z=HEAD_D+BED_D/2;
-  box(1.48,0.30,BED_D, M.bedBase, BED_X, 0.15, BED_Z);
+  box(BED_W,0.30,BED_D, M.bedBase, BED_X, 0.15, BED_Z);
   box(HEAD_W,1.00,HEAD_D, M.bedBase, BED_X, 0.50, HEAD_Z);           // задняя грань изголовья на стене z=0
   for(let i=0;i<5;i++) box(0.28,0.92,0.03, M.bedBase, BED_X+(i-2)*0.3, 0.50, HEAD_D+0.015);
-  box(1.40,0.16,1.90, M.bed, BED_X, 0.38, HEAD_D+0.13+1.90/2);
+  box(MATTRESS_W,0.16,MATTRESS_D, M.bed, BED_X, 0.38, HEAD_D+MATTRESS_D/2);
   box(1.34,0.12,0.4, M.cushion, BED_X, 0.50, HEAD_D+0.03+0.4/2);
   // стол 600×1200: короткой стороной (600) к фронту стеллажа, длинной — параллельно кровати
   box(0.6,0.03,1.2, M.desk, xShf+0.3, 0.735, DEP+0.62);   // верх столешницы 0.75 = полка стеллажа

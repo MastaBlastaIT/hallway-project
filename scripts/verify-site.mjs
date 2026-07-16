@@ -22,6 +22,8 @@ const checks = [
   ['зум только над canvas', /cvs\.addEventListener\('wheel',[\s\S]*passive:false/],
   ['кровать отодвинута от радиатора', /const BED_X=RADIATOR_RIGHT\+BED_CLEARANCE\+HEAD_W\/2/],
   ['изголовье вплотную к стене', /const HEAD_Z=HEAD_D\/2/],
+  ['габарит кровати по размерному плану', /HEAD_W=1\.51, HEAD_D=0\.12, BED_W=1\.51, BED_D=2\.00/],
+  ['матрас 1400×2000', /MATTRESS_W=1\.40, MATTRESS_D=2\.00/],
   ['ручки являются торцевым профилем', /function makeEdgeProfile\(h,edgeX,g\)[\s\S]*box\(0\.004,h,0\.018,M\.handle,edgeX,0,0\.009,g\)/],
 ];
 
