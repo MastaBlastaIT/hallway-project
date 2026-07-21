@@ -7,12 +7,16 @@ const read = name => readFile(join(root, name), 'utf8');
 const html = await read('3d.html');
 
 const checks = [
-  ['единая глубина', /colDepth=benD=beltDep=v/],
+  ['единая глубина банкетки и стеллажа', /colDepth=benD=v/],
   ['вариант 450 мм', /id="depth450"/],
   ['вариант 600 мм', /id="depth600"/],
   ['глухой низ стеллажа', /function solidBase/],
-  ['вынос всей электрики на боковину при 600', /if\(colDepth>=0\.55\)[\s\S]*const x=WALL\+0\.012[\s\S]*box\(0\.014,0\.085,outletWidth,M\.white,x,0\.251[\s\S]*box\(0\.014,0\.085,outletWidth,M\.white,x,0\.904[\s\S]*box\(0\.014,0\.085,panelWidth,M\.black,x,1\.40/],
+  ['электрика правого стеллажа 600 — на передней грани по центру колонны', /function electricOnShelf\(side,depth\)\{ return side==='right' && depth>=0\.55; \}[\s\S]*if\(electricOnShelf\(shelfSide,colDepth\)\)[\s\S]*const x=xCol\+COLW\/2, zf=colDepth\+0\.001;[\s\S]*box\(panelWidth,0\.09,0\.012, M\.black, x, 1\.24,[\s\S]*box\(outletWidth,0\.085,0\.012, M\.white, x, 0\.825,[\s\S]*box\(outletWidth,0\.085,0\.012, M\.white, x, 0\.30,/],
   ['левые края панели и розетки совпадают при 450', /panelZ=outletZ-outletWidth\/2\+panelWidth\/2/],
+  ['стеллаж перестраивается слева или справа', /id="shelfLeft"[\s\S]*id="shelfRight"[\s\S]*function syncFurnitureLayout\(\)\{ xCol=shelfSide==='right'\?WALL-COLW:xBen; \}/],
+  ['полки стеллажа открыты только к банкетке', /const outerSideX=shelfSide==='right'\?x0\+w-0\.01:x0\+0\.01/],
+  ['антресоль над дверью равна ширине стеллажа', /benchDep=benD, doorDep=COLW[\s\S]*box\(doorDep,t,len/],
+  ['изменение ширины перестраивает антресоль', /COLW=\(\+id\.slice\(2\)\)\/1000; syncFurnitureLayout\(\);[\s\S]*buildColumn\(\); buildBench\(\); buildBelt\(\); refreshDims\(\);/],
   ['торцевые ручки без накладной планки', /Профиль закрывает торец фасада;[\s\S]*лицевой плоскости остаётся только тонкая кромка/],
   ['потолок не включён в mono bench', /monoMode==='all'\?M\.bluePanel:M\.wood/],
   ['боковая подсветка ниш', /id="lightShelf"/],
@@ -33,9 +37,19 @@ const checks = [
   ['режим единой линии использует отдельные профили', /continuousEdgeHandles\.forEach\(m=>m\.visible=handleMode==='line'\)/],
 ];
 
-const obsolete = /bd400|bd450|bd500|cd500|cw250|smallHandles|profHandles|shortEdgeHandles|lowerEdgeHandles|upperEdgeHandles|box\(0\.012,0\.20,0\.006/;
+const obsolete = /bd400|bd450|bd500|cd500|cw250|bBench|bRoom|grpRoom|smallHandles|profHandles|shortEdgeHandles|lowerEdgeHandles|upperEdgeHandles|box\(0\.012,0\.20,0\.006/;
 if (obsolete.test(html)) throw new Error('Найдены устаревшие переключатели или ручки');
 for (const [name, pattern] of checks) if (!pattern.test(html)) throw new Error(`Не пройдена проверка: ${name}`);
+
+const electricPolicySource = html.match(/function electricOnShelf\(side,depth\)\{[^}]+\}/)?.[0];
+if (!electricPolicySource) throw new Error('Не найдено правило размещения электрики');
+const electricOnShelf = new Function(`return (${electricPolicySource})`)();
+for (const [side,depth,want] of [
+  ['left',0.45,false], ['left',0.60,false], ['right',0.45,false], ['right',0.60,true],
+]) if (electricOnShelf(side,depth)!==want) throw new Error(`Неверное размещение электрики: ${side} ${depth*1000}`);
+
+if (!/function syncDepthAvailability\(\)\{[\s\S]*const lock450 = shelfSide==='left';[\s\S]*b600\.disabled = lock450;[\s\S]*if\(lock450 && colDepth>0\.45\)\{[\s\S]*setDepth\(0\.45\)/.test(html))
+  throw new Error('Не найдено ограничение глубины 450 при стеллаже слева');
 
 const shelfHelperSource = html.match(/function evenShelfCenters\(bottomSurface,topSurface,count,thickness\)\{[\s\S]*?\n\}/)?.[0];
 if (!shelfHelperSource) throw new Error('Не найдена функция равного распределения полок');
@@ -68,8 +82,14 @@ for (const name of ['index.html','3d.html','moodboard.html','decisions.html']) {
 
 const decisions = await read('decisions.html');
 for (const [name, pattern] of [
-  ['решение для электрики 450', /левые кромки панели и розетки идут по одной вертикали/],
-  ['решение для электрики 600', /на доступную наружную боковину стеллажа/],
+  ['решение для электрики 450', /левые кромки панели и розеток идут по одной вертикали/],
+  ['решение для левого стеллажа', /При левом положении стеллажа все три элемента всегда остаются на стене/],
+  ['решение для правого стеллажа 600', /Только при правом стеллаже глубиной 600 мм/],
+  ['электрика правого стеллажа 600 на передней грани', /выносятся на переднюю грань стеллажа/],
+  ['ограничение глубины при левом стеллаже', /глубина ограничивается 450 мм/],
+  ['решение о полках только к банкетке', /верхние полки всегда открыты только к банкетке/],
+  ['решение о положении стеллажа', /Стеллаж может стоять слева или справа от банкетки/],
+  ['решение о глубине антресоли', /Глубина антресоли над дверью равна ширине стеллажа/],
   ['решение для ручек по референсу', /длинный профиль идёт от нижней части дверцы примерно до её середины/],
   ['решение по розетке у кровати', /на отметке 1350 мм от пола/],
 ]) if (!pattern.test(decisions)) throw new Error(`Не пройдена проверка журнала решений: ${name}`);
